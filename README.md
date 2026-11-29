@@ -41,6 +41,13 @@ projects/
   media_console.py    80" console as a slide-together grid: five record bays,
                       a CD row, half-lapped panels, no glue. Cherry-plywood
                       and painted-birch/solid-top builds
+  basement_bench.py   90" shop bench on two cleats lagged to exposed basement
+                      studs; braced 2x4 side frames are the bracket, and 16-
+                      and 17-gallon totes hang by their rims between them.
+                      Wall-hung and floor-standing builds
+  corner_tote_tower.py four 17-gallon totes hung by their rims in a basement
+                      stud corner — runners on the side-wall studs, one leg on
+                      a PT foot, a back stile on blocking
   workbench.py        minimal example
 scripts/
   build_gallery.py    one command to regenerate the gallery
@@ -56,6 +63,7 @@ uv run pytest
 uv run python projects/mysa_bed.py --size queen --variant both --outdir build
 uv run python projects/mysa_nightstand.py --outdir build
 uv run python projects/media_console.py --variant both --outdir build
+uv run python projects/basement_bench.py --mount both --outdir build
 ```
 
 That writes to `build/`:

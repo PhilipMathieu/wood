@@ -1545,3 +1545,924 @@ points, which was plenty for a straight board edge but made the nightstand's
 circular top render as a visible 16-gon — bumped to 64, which reads as a
 circle again at gallery sizes without meaningfully changing render time (a
 few tenths of a second per view, even on the console's few thousand edges).
+
+## Addendum: the basement bench, where the storage is the bracket
+
+*(This records the bench as drawn before the brief said which bins. The
+totes turned out to be 16 and 17 gallon, and five of the numbers below
+moved — see the addendum after this one.)*
+
+The brief was one sentence — *a workbench roughly 80" wide, mounted to exposed
+studs in the basement, with racks for project source storage bins underneath* —
+and the interesting thing about it is that two of its three clauses are the
+same clause. "Mounted to exposed studs" and "bins underneath" both describe the
+structure, and the whole design falls out of noticing that before drawing
+anything.
+
+### The cantilever cannot be avoided, only levered
+
+A bench hung on a wall rotates about the bottom of whatever holds it. The load
+is out in front of the studs, so the top of the fixing is pulled *away* from
+them and the bottom is pressed *into* them. No arrangement of brackets, French
+cleats or knee braces escapes that: a diagonal brace converts the moment into a
+tension in the top member and a compression in the brace, and the tension still
+arrives at the top lag as withdrawal. The first sketch of this bench tried
+three different ways to dodge it and all three were the same free-body diagram
+with different wood in it.
+
+What a design *does* control is the lever arm — the vertical distance between
+the tension at the top and the bearing at the bottom — because the pull on each
+lag is the overturning moment divided by it. A bench held by one ledger under
+its top has an arm of 5-1/2" and needs heroic fasteners. This one has **21-1/2"**,
+because the bin rack's ribs run from the underside of the top down past a
+second ledger near the floor, and both ledgers are lagged to the same studs.
+
+The report prints the comparison rather than the conclusion:
+
+```
+INFO  [bracket] the rack is the bracket: 21-1/2" between the two ledgers'
+                centroids, so 11470 lb-in of overturning becomes 533 lb pulling
+                the top ledger off the wall and the same pushing the bottom one
+                into it
+INFO  [bracket] on one ledger alone it would be 5-1/2" of lever arm and 2085 lb
+                — 3.9x as much. That ratio is the entire argument for running
+                the ribs past a second ledger near the floor
+```
+
+That is the design, stated as a number: 3.9x, bought with a second 2x6 and some
+notches that were going to be cut anyway.
+
+### Which fastener figure binds, and the one that surprised me
+
+Working the load path in pounds — NDS's units, not the file's — the margins
+come out lopsided in a useful way:
+
+```
+INFO  [wall] withdrawal: 53 lb per lag against 382 lb (3/8" lag, 1-5/8" of
+             thread in SPF at G=0.42) — 7.2x
+INFO  [wall] shear: 71 lb per lag against 210 lb, with the whole vertical load
+             put on the top ledger's 10 lags — 2.9x
+```
+
+**Pull-out is not the problem; holding the weight up is.** That is the opposite
+of the intuition that says a wall-hung anything is about things ripping off the
+wall, and it is entirely because the deep bracket has already divided the
+withdrawal by four while doing nothing at all for the vertical. It is also why
+`lags_per_stud` defaults to **2** rather than 1: one lag per stud passes, at
+1.5x, and `test_one_lag_per_stud_runs_a_margin_this_bench_should_not` pins the
+fact that the model says so out loud.
+
+Both sides of every comparison are *reference design values* — allowable, not
+ultimate — so the ratios are margin on top of a code safety factor rather than
+instead of one. The model is deliberately pessimistic in three places: the
+whole vertical load goes on the top ledger although the lower one demonstrably
+carries some of it, the leaning load is added on top of a full rack rather than
+instead of one, and SPF is assumed where the yard may well have sold you fir
+(G = 0.50, and every capacity scales as `G**1.5`).
+
+### The assumption the model cannot check
+
+Everything above rests on the exposed studs being a framed stud wall. A 1x3
+strapping run cut-nailed to a foundation wall looks *exactly* like a stud wall
+with the drywall off, and a 3-1/2" lag driven into one finds 3/4" of pine and
+then concrete. There is no geometry that distinguishes them, so `stud_nominal`
+is a parameter and a `1x` value turns the whole wall section into an ERROR:
+
+```
+ERROR [wall] stud_nominal='1x3' is strapping, not framing: a 3-1/2" lag finds
+             3/4" of wood and then masonry. Every wall finding below assumes a
+             framed stud wall and none of them holds — this needs concrete
+             anchors into the foundation, or the legged build
+```
+
+This is a different species of check from anything else in the repo.
+`check_material_suitability` compares a material against an operation;
+`check_price_provenance` compares a price against a date. This one compares
+**a model against a site**, and the only honest thing it can do is refuse to
+produce numbers that look researched when their premise is unverified.
+
+### What only a model would catch
+
+The ribs are notched over both ledgers, and a notch's back face *bears on the
+ledger's front face* — that bearing is what takes the thrust at the bottom of
+the bracket, with no fastener at all. Which means a lag head sitting proud at a
+rib's position stops the rib seating. Studs land at 16" o.c.; ribs land at
+15-7/16" o.c., set by the bin. The two pitches drift in and out of coincidence
+as any parameter changes, and at the shipped numbers they happen to miss by
+more than 6". `_stud_findings` checks it anyway and says "counterbore that lag
+head" when they do not, which is a clash nobody finds on paper and everybody
+finds with a rib in one hand.
+
+### Five bays, not six, and the bin decided it
+
+The bins are not a fit-out; they are the dimension the rack is drawn from. An
+11"-wide bin plus its clearance plus a 3/4" runner standing proud on each side
+plus a 3/4" rib is 13-29/32" of bench per bay, and 78" of frame holds five of
+them, not six. Six would give a 10-3/4" channel between runners, which an 11"
+bin does not enter at all. So `n_bays` is *derived* and the clearance that
+results is reported, rather than a round number being chosen and the bins being
+found not to fit later:
+
+```
+INFO  [rack] 5 bays x 3 tiers = 15 bins of 16" x 11" x 7", 90 kg full; bays are
+             14-3/4" clear on a 15-7/16" pitch
+INFO  [clearance] clearance each side of a bin is 1-1/8"
+```
+
+1-1/8" a side reads like slop and is not: it is how you get a hand on a bin to
+pull it. `check_clearance`'s band was set with a floor of 3/8" and a ceiling of
+2" for exactly that reason — under the floor you fight the bin, over the
+ceiling you are buying bench width to store air.
+
+The bin itself is the weakest number in the file and is flagged as such: a
+*nominal* 16" x 11" x 7" tote, plausible rather than measured. Every one of the
+three is a parameter, and the report prints the clearances a real bin can be
+checked against before anything is cut.
+
+### A finding that was worth a sheet of plywood
+
+The first nesting run bought **four** sheets of 3/4" birch at 45% yield, which
+is an absurd answer for 8,300 in² of parts on 4,608 in² sheets. The cause was
+grain locking: every part declared `grain_direction="length"`, so a 22" x 27"
+rib could only lie one way on the sheet and four fit where six would.
+
+A rib is a 27"-deep plywood web spanning 22". The check already computed what
+it does under the worst load on the bench:
+
+```
+INFO  [deflection] one rib as a cantilever: 27" deep over 22", the whole 100 kg
+                   leaning load on its nose, 0.017 mm at the tip
+```
+
+Seventeen microns. The difference between a rib cut along the face grain and
+one cut across it is not a number anybody can measure, so the ribs declare
+`grain_direction="none"` and the nester turns them. **Three sheets at 60%.**
+The runners keep their grain — a 1-1/2" strip cut across the face grain is a
+strip that splits at the screw — and that is the whole reason the yield is 60%
+and not higher. It is a good example of a check earning its keep somewhere it
+was not aimed: the deflection figure was written to answer "does it sag" and
+ended up answering "how do I nest it".
+
+### What the two builds actually trade
+
+`hung` puts nothing on the slab — the lowest part of the bench is the bottom
+tier's runners, 3-13/16" up — so the floor sweeps, a wet spring never reaches
+the plywood, and there is no foot to level on a floor that was never flat.
+`legged` runs every rib down onto a pair of 2x4 foot rails and the floor takes
+the 730 lb, which is the build for a wall that turned out to be furring and for
+hand work. Both are in the gallery because the trade is real in both
+directions, and the foot rails are specified unglued and replaceable because
+they are the part that finds out a basement is damp.
+
+Two things the design gives up and says so rather than hiding: there is **no
+knee space anywhere** — the rack fills the width, so this is a bench to stand
+at — and by default no bay is left open for a shop vac or a bucket, which is a
+standing WARN answered by `open_bays=(2,)`.
+
+### Specced and not built
+
+- **A vice.** The top's 2" front overhang is there for a clamp jaw, and a face
+  vice at the left end wants the front rail and the end rib doubled behind it.
+  That is a local reinforcement the model would have to be told about rather
+  than derive, and nothing else in the design changes.
+- **Dadoed runners.** Letting each runner into a 1/4" dado gives back two
+  thirds of the 1-7/16" the runners take out of every bay, and costs thirty dado
+  setups for a part that carries six kilos. Surface-applied won, and the report
+  names the trade.
+- **A cut-list row for the lags and the screws.** `woodshop.hardware` re-exports
+  bd_warehouse fasteners and knows nothing about lag screws, so the ten
+  3/8" x 3-1/2" lags, the top's screw line and the pocket screws exist only in
+  the notes. A bench whose structure *is* its fasteners is the project that
+  most wants a hardware schedule, and it does not have one.
+
+## Addendum: the totes were medium, not small, and the bench changed five ways
+
+The brief gained one clause — *a mix of 16 and 17 gallon bins, the slightly
+taller and slightly wider medium options* — and it is the most consequential
+clause in the whole thing. The previous addendum's rack held nominal 12-quart
+parts bins. These are three gallons. The new ones are **sixteen and
+seventeen**, which is not a bigger bin, it is a different category of object,
+and it moved the depth of the bench, the number of tiers, the number of bays,
+the way a bin is held up, and the size of the lags.
+
+The lesson is the one this repo keeps relearning in different clothes:
+**the thing the piece is built around is not a fit-out detail, it is the
+governing dimension.** A record sleeve did this to the media console. A
+26-7/8" tote does it here.
+
+### What the totes actually are
+
+Both were looked up rather than assumed, and both are in `BIN_TYPES` with the
+source and the date attached, on exactly the principle the prices live under:
+
+| Tote | Exterior (at the rim) | Interior | Governs |
+| --- | --- | --- | --- |
+| Sterilite 64 qt (1497) | 23-3/4 x 16 x **13-1/2** | 19-3/8 x 13-1/8 x 13 | **tier height** |
+| Project Source Commander / HDX 17 gal (68 qt) | **26-7/8 x 18** x 12-1/2 | 22-1/4 x 13-1/2 x 11 | **bay width, bench depth** |
+
+The 17-gallon figure is corroborated: Lowe's and Home Depot sell what is
+plainly the same mould and publish the same 26.9 x 18 x 12.5 to within a
+tenth of an inch. That mattered, because that one number is why the bench is
+seven inches deeper than it was.
+
+The brief's own description turned out to be the design sentence:
+**each tote governs exactly one dimension of the rack.** The taller one sets
+the tier pitch; the wider one sets the bays and, through its length, the whole
+bench.
+
+### The check that changed the design: a tote tapers
+
+The old rack carried bins on pairs of plywood runners screwed to the rib
+faces. Cheap, light, a third of the plywood, and air moves under a bin instead
+of condensation sitting under it. All still true, and all irrelevant.
+
+Look at the table again. The 17-gallon tote is **18" across the rim and 13-1/2"
+inside** — and a tote's published interior is measured at the *bottom*, because
+that is where it is narrowest. Add two wall thicknesses and the base is about
+13-3/4" wide. Runners at the edges of a 19" bay are nearly four inches further
+apart than that.
+
+**The tote does not sit on them. It drops between them.**
+
+That is now `_support_findings`, and `support="runners"` is still buildable so
+the report can compare rather than assert:
+
+```
+ERROR [support] bay 0: runners 17-3/16" apart under a 16 gal tote whose base is
+                about 13-3/8" wide — 3-13/16" wider than the base — the tote
+                drops between them; use support='shelf'
+WARN  [rack]    the 17 gal tote gets no bay in this build: it wants 20-3/16" of
+                bench each and there is 78" to share between 4 bays and 5 ribs
+WARN  [clearance] gap under the rack is 2-9/16" — tight, a push broom will not
+                go under it
+```
+
+Three separate indictments, and only the first was the one I was looking for.
+The second came out of a modelling bug worth recording: `bay_cell` originally
+ignored the fact that **a runner stands 23/32" proud of its rib on each side**,
+so the first version of the runners build reported a *negative* clearance —
+the tote's rim would not pass between the runners at all. Making the bay
+arithmetic support-aware fixed it and produced a better answer: with runners
+the wider tote is priced out of an 80" bench entirely. The third is free: a
+pair of runners on edge is 1-1/2" of tier pitch where a housed shelf is 3/4",
+and over two tiers that is an inch and a half of floor clearance.
+
+So the tiers are shelves, housed in 1/4" dadoes. It is not a preference and
+the report never claims it is.
+
+### The depth is the tote's, not a choice
+
+A 26-7/8" box does not go into a 24"-deep bench front to back, and turned
+sideways it takes one bay per 27" of width — two totes instead of eight. So
+`overall_d_in` now defaults to `None` and is derived: tote, half an inch
+behind it, the ledger it stops against, and the front overhang a clamp needs.
+That is **30-7/8"**, and the report prices it in three currencies rather than
+presenting it as free:
+
+```
+WARN  [ergonomics] at 30-7/8" deep the back 5-7/8" is past a comfortable 25"
+                reach: a shelf you reach over, not bench
+INFO  [material] a 30-7/8" top takes a whole 48"x96" sheet per layer — 1 of
+                them fit across the sheet, where a 24" top gets 2
+```
+
+The reach finding is not a nicety. It is also *why the leaning-on-the-front-
+edge load case is real*: on a bench this deep you will put your weight on the
+front edge to reach the back of it, and that load acts at the longest lever
+arm the piece has.
+
+### Two tiers, and the joists had to go to get them
+
+A 13-1/2" tote on a 3/4" shelf with head room wants 14-23/32" of pitch. Two of
+those is 29-7/16". Under a 36" top with a 1-11/16" slab and 3-1/2" of joist on
+edge there was 30-13/16" — enough on paper and not enough once the bottom
+shelf has to be off a basement floor.
+
+The joists were doing two jobs and the ribs already did both: a rib can bear on
+the top ledger itself, and the top spans rib to rib — 19" of 1-7/16" plywood,
+which moves a tenth of a millimetre under 100 kg. So the ribs now run in one
+piece from the underside of the top to the bottom of the rack, a **1x4 front
+rail laid flat** is let into their top front corners to give the top's front
+edge a screw line and tie the rib noses, and a whole part family is gone.
+
+The rail being a 1x4 *laid flat* is the fiddly bit and it is geometry, not
+taste: the rack's ceiling is the rail's underside, because a tote slides out
+under it. A 2x4 on edge hangs 3-1/2" into the top tier and the top row of
+totes cannot come out. Every sixteenth of an inch of rail is a sixteenth off
+the tier.
+
+Deleting the joists recovered 3-1/2" and left **4-1/8" of floor clearance**.
+It also deepened the bracket from 21-1/2" to **24-11/16"**, because the lower
+ledger went down with the rack. A part removed for one reason paying off in
+another is usually a sign the part was in the wrong place.
+
+### The mix is what makes the fourth bay exist
+
+This is the nicest result in the redesign, and it is the user's own phrasing
+turned into arithmetic. Across 78" of frame, with 3/4" ribs and 3/8" of
+minimum clearance a side:
+
+- **four bays of the 17-gallon tote want 9/16" more bench than there is** —
+  they do not fit;
+- **four bays of the 16-gallon tote leave 7-7/16" doing nothing** — most of a
+  fifth bay, wasted;
+- **three wide and one narrow fits exactly**, and the leftover 1-7/16" spread
+  across four bays gives **9/16" a side in every one of them**.
+
+So `bay_bins` is derived, not chosen: fit as many bays of the narrowest tote
+as the frame holds, then widen as many as will still fit to the widest. The
+mix is not a preference. It is the fourth column.
+
+The tiers stay uniform, set by the taller tote, which costs the 17-gallon an
+inch of spare headroom and buys the property that actually matters in a shop:
+**any tote goes in any slot.**
+
+### The load went up, and shear started binding
+
+Eight full totes at 18 kg is 144 kg of live load where fifteen small bins were
+90 kg, and the bench is deeper, so everything moved:
+
+```
+INFO [bracket] 24-11/16" between the ledgers' centroids, so 17437 lb-in of
+               overturning becomes 706 lb pulling the top ledger off the wall
+INFO [wall] withdrawal: 71 lb per lag against 583 lb — 8.2x
+INFO [wall] shear: 91 lb per lag against 270 lb — 3.0x
+```
+
+With 3/8" lags that shear number is 2.4x, which is a WARN, so the bench is now
+lagged **1/2" x 4"**. `LAG_SHEAR_LB` became a table keyed by diameter, and a
+diameter that is not in it is reported as *not checked* rather than
+interpolated — the same refusal to invent a number that `check_price_provenance`
+makes about an undated price.
+
+The direction of the result is worth keeping: **pull-out was never the
+problem.** A deep bracket divides withdrawal by four and does nothing at all
+for the vertical, so on a wall-hung bench with real storage in it, holding the
+weight up is what binds. That is the opposite of the intuition the phrase
+"wall-hung" produces.
+
+### A sheet of plywood, for the second time
+
+The previous addendum freed the *ribs'* face grain and saved a sheet. The
+shelves turned out to be the same argument: a shelf under a full tote sags
+**0.1 mm, span/4496**, so which way its grain runs is not a measurable
+quantity. Freeing it took the birch from **6 sheets at 49% to 5 at 59%**.
+
+Only the top keeps its grain now, for two reasons that happen to agree: it is
+the face you look at, and the nester showed that freeing it saved nothing.
+
+The parts are still an awkward size for a 4x8 sheet — a rib is 28-7/8" x
+30-3/16", so one per 48" row with 19" left over, and a shelf is half an inch
+too wide to ride in that leftover. That half inch is the two dado depths. I
+spent a while trying to chase it and stopped: a shelf sized to fall out of the
+rib offcut would be a shelf sitting on cleats instead of housed, and the
+difference between 5 sheets and 4-1/2 is not worth a worse joint.
+
+### Specced and not built, revised
+
+- **A vice** — unchanged, and the 2" front overhang is still what it needs.
+- **Dadoed runners** — dead. The totes settled it.
+- **A hardware schedule.** More pressing than it was: this bench is now held
+  to the wall by **ten 1/2" x 4" lags** and its top by twenty screws, and none
+  of them appear on the cut list. `woodshop.hardware` re-exports bd_warehouse
+  fasteners and knows nothing about lag screws. A piece whose structure *is*
+  its fasteners should not be able to print a complete bill of materials that
+  silently omits them.
+- **A tote's base width.** Inferred from the published interior plus two 1/8"
+  walls, because nobody publishes it — and it is the number the whole
+  shelves-versus-runners decision turns on. One pass with a tape measure would
+  retire the only inferred dimension in the file.
+
+## Addendum: the bench got simpler, and the numbers moved with it
+
+The user's read on the last two addenda: *overbuilt*. Use two by fours, and
+simple rails for the bins to slide on. That is a fair complaint of the
+plywood rack — full-depth ribs, housed shelf dadoes, a rebated front rail —
+and rebuilding it in dimensional lumber turned out to change more than the
+part list.
+
+### What "2x4s and rails" turns into, structurally
+
+The plywood rib did two jobs at once: it was the vertical strut connecting
+the two ledgers (the tension/compression couple that makes the bracket
+work), and it was a deep beam resisting the front-edge-lean load, because a
+29"-tall, 3/4"-thick panel standing on edge is enormously stiff for free. No
+single stick of dimensional lumber does both — a 2x4 is either tall and thin
+(good for the first job) or long and thin (fine for the second, at a much
+smaller cross-section), never both at once the way a full sheet is.
+
+So the rack splits into two part types that each do one job:
+
+- A vertical **divider** — one 2x4 per bay boundary, standing on end from the
+  bottom ledger to the top, notched over each the way the plywood rib was.
+  It carries the whole rack's weight down to the top ledger's bearing and
+  presses the bottom of the bracket against the lower ledger's front face.
+  Nothing else needs to be that tall.
+- A pair of horizontal **rails** per bay per tier, 2x4 on edge, cantilevered
+  off whichever divider they are nearest.  A tote's base rests directly on
+  them.  Nothing notches, nothing is dadoed — the whole connection is a butt
+  joint and screws, which is most of what "simple" bought.
+
+The bracket argument does not change at all. `bracket_depth` — the lever arm
+between the two ledgers — depends only on where the ledgers sit, and neither
+ledger moved. A test now asserts this directly:
+`test_the_bracket_depth_does_not_depend_on_what_spans_between_the_ledgers`.
+Swap the rack material and the wall-lag numbers are untouched.
+
+### The bug the redesign re-discovered, in a new shape
+
+The very first draft of these rails made the same mistake the plywood
+version's runners made two addenda ago: it spaced the rails flush against
+the *divider*, which follows the divider outward whenever a bay's clear
+width includes slack (leftover bench width, shared evenly across bays so no
+bay is starved). A rail flush against a divider in a slack-widened bay ends
+up wider apart than the tote's base — the model built this, cheerfully, and
+`__post_init__` refused it: *"bay 0: 2x4 rails leave 17" of clear channel,
+which is not narrower than the 16 gal tote's 15-3/4" base — it would drop
+through."*
+
+The fix is the same one, again: **the rails are positioned from the bay's
+own centre by the tote's base width, not from the divider.** The divider's
+job is to catch the *rim* (the widest point, what the opening has to clear);
+the rail's job is to catch the *base* (the narrowest, what actually needs
+support), and conflating "where the frame member is" with "where the support
+needs to be" is exactly the error that keeps costing a rewrite. It is worth
+a name at this point: a rail's span is set by what it has to hold up, not by
+what happens to be next to it.
+`test_rail_gap_is_independent_of_bay_slack` pins it so this does not come
+back a third time.
+
+### On edge, not flat, and the number that decided it
+
+The first working version laid the rails flat — wide face up, thin edge
+down, which reads as the more obvious "rail to slide a tote on." Checked as
+a cantilever (nothing ties a rail's front end; see below) under one full
+18 kg tote:
+
+```
+WARN [deflection] tier 0 rail as a cantilever, 2x4 flat over 31-1/8", a full
+                  18 kg tote on its nose: 8.3 mm at the tip (span/95; limit
+                  span/240 = 3.3 mm)
+```
+
+Standing the same board on edge — no more material, same screws, just a
+different orientation — moves the vertical dimension from 1-1/2" to 3-1/2"
+in the one axis that matters for bending, and the second moment of area goes
+up by a factor of (3.5/1.5)^3 ≈ 12.7:
+
+```
+INFO [deflection] tier 0 rail as a cantilever, 2x4 on edge over 31-1/8", a
+                  full 18 kg tote on its nose: 1.5 mm at the tip (span/516;
+                  limit span/240 = 3.3 mm)
+```
+
+This is the same lesson `check_shelf_deflection`'s docstring already states
+for a shelf — thickness enters cubed — applied to a stick instead of a
+panel, and it is why "joists go on edge" is universal advice rather than a
+preference. It cost nothing in material and one extra sentence in the
+module docstring explaining why the rail stands up.
+
+### What that costs: floor clearance
+
+Standing the rail up did not come free. Its own vertical footprint per tier
+went from 1-1/2" (flat) to 3-1/2" (on edge), and multiplied by two tiers that
+is 4" less clearance between the bottom rail and the slab than a flat rail
+would have left — and considerably less than the plywood version's thin
+housed shelf (3/4" per tier) ever cost. The shipped hung build comes back
+with:
+
+```
+WARN [clearance] gap under the rack is 9/16" — tight, a push broom will not
+                 go under it, which is most of why the bench is off the
+                 floor at all
+```
+
+Nine-sixteenths of an inch is not zero — the bench still clears the floor —
+but it is a real cost, not a rounding error, and the module docstring now
+says so under *What simple costs* rather than letting the WARN speak for
+itself with no explanation nearby. The alternative (flat rails, more
+clearance, a genuine sag under a full tote) is a worse trade for a bench
+that exists to hold the totes up, so this is the version that shipped. A
+thinner intermediate stock (2x3 on edge) was checked and rejected: at
+0.78x margin against span/240 it is not comfortably safe, only 2x4 and
+larger clear it with room, and 2x4 is also the stock the divider is already
+cut from.
+
+### The totes moved, and traded roles
+
+Two new screenshots replaced the previous bin figures. The 17-gallon tote's
+numbers came back essentially identical (26-7/8" x 18" x 12-1/2", the same
+figure two retailers already corroborated) but the 16-gallon tote turned out
+to be a different, wider and longer, shallower box: 30-3/5" x 20-3/5" x
+9-1/2" against the previous addendum's 23-3/4" x 16" x 13-1/2". That is not a
+small correction — it flips which tote governs which dimension:
+
+|            | governs tier pitch | governs bay width & depth |
+|------------|---------------------|-----------------------------|
+| before     | 16-gallon (taller)  | 17-gallon (wider, longer)   |
+| now        | 17-gallon (taller)  | 16-gallon (wider, longer)   |
+
+No interior dimension is published for the new 16-gallon listing at all —
+only the exterior box. `Bin` gained an `interior_measured` flag for exactly
+this: the 16-gallon's base width is *estimated* by applying the 17-gallon's
+own measured taper ratio (base is about 76% of rim width) to the new tote's
+rim, and every finding that touches it says the number is estimated, not
+measured, and to check it before cutting the rails.
+
+### Fewer bays than before, and not a mix after all
+
+Both totes are now wider than the old ones were, so fewer of them fit across
+80": three bays, not four or five, and — because three bays of the wider
+tote fit with room to spare — the layout algorithm never has to fall back to
+a narrower bay at all. The rack ends up **entirely sized to the 16-gallon
+tote**, with the 17-gallon (narrower) fitting into any of those bays with
+slack to spare. The report says so plainly rather than letting the cut list
+imply a mix that is not actually there:
+
+```
+INFO [rack] every bay ended up sized for the 16 gal tote — 3 of them fit with
+            7-15/16" to spare, so a 17 gal tote was never forced into a bay
+            of its own. It still goes in any bay here; it just rides with
+            more clearance than it needs
+```
+
+This is a case where two additions to the same request — new tote numbers,
+and a request to simplify the structure — compound in a way neither would
+alone: had the totes kept their old proportions, the "mix explains the bay
+count" story from the last addendum would likely still hold. It does not
+happen to hold with this data, and the honest thing was to say why, not to
+force the sentence to survive the numbers underneath it.
+
+### What is gone, unconditionally
+
+Every dado, every rebate, and every sheet of plywood below the benchtop.
+`support="shelf"` vs `support="runners"` — the whole comparison the previous
+addendum built to settle the taper question — is gone too, because there is
+only one rail design now, and it is the one that already accounts for the
+taper by construction (positioned to the base, not the rim). The parts list
+for everything but the top is three names: ledger, divider, rail.
+
+## Addendum: two dedicated bays each, not whatever the packer picks
+
+The user asked a fair question before signing off on the 2x4 rebuild: are
+there other configurations for where the bins could go worth considering?
+Computed two real alternatives rather than describing them — turning the
+totes broadside (90° from how they sit now) shrinks the bench from 34-5/8"
+to 24-5/8" deep and clears the reach warning entirely, at the cost of two of
+the six tote slots (down to four), or the same shallow depth at 96" wide to
+keep all six. All real, all computed with the actual model, none of them
+what got picked.
+
+What got picked instead was more specific than any of those: **two bays for
+the tall tote and two bays for the wider one, both full size, neither
+inferred from the other.**
+
+### The auto-packer was never actually doing this
+
+`bay_bins`' fit-and-widen packer — fit as many of the narrowest tote as the
+frame holds, then widen as many as will fit to the widest — sounds like it
+should produce a mix when given two different totes. Checking it at a few
+widths says otherwise:
+
+```
+80" -> 16gal, 16gal, 16gal            (no 17gal bay at all)
+88" -> 16gal, 17gal, 17gal, 17gal     (one 16gal, the rest 17gal)
+90" -> 16gal, 16gal, 17gal, 17gal     (an actual 2-2 split)
+96" -> 16gal, 16gal, 16gal, 16gal     (no 17gal bay at all)
+```
+
+The brief's own 80"-wide frame gives the 17-gallon tote nothing. The pattern
+is "greedily fill with the wider tote until the width left over will not
+take one more, then fill the remainder with the narrower one" — a statement
+about arithmetic remainders, not about what the rack is supposed to hold.
+Whether these two totes actually shared a rack was never a decision; it was
+an accident of which width happened to be chosen. The previous two
+addenda's "the mix is what makes N bays fit" and "every bay ended up sized
+for the wider tote" findings were both real, and both were symptoms of the
+same thing: nobody had actually decided the mix, the packer had.
+
+### `bay_layout`
+
+`BasementBench` gained a new field, `bay_layout: tuple[str, ...] | None`,
+default :data:`DEFAULT_BAY_LAYOUT` = `("16gal", "16gal", "17gal", "17gal")`.
+Given, it *is* `bay_bins` — no packing, just a lookup. Given `None`, the old
+fit-and-widen packer runs exactly as before, which is still there and still
+useful (`--auto-bays` on the CLI, or `bay_layout=None` directly) for anyone
+who would rather let the arithmetic decide.
+
+Two bays of each, both full size, does not fit in 80": the frame needs
+87-11/16" for four full-size bays of these two totes, so
+`overall_w_in` moved to **90"**, and `__post_init__` now checks the fit and
+says how wide to go rather than the geometry silently overflowing:
+
+```
+ValueError: bay_layout ('16gal', '16gal', '17gal', '17gal') needs 87-11/16"
+of frame, but overall_w_in=80" leaves only 78" — widen to at least 89.70"
+```
+
+That check did not exist before this addendum, because it did not need to —
+the automatic packer always produces something that fits by construction.
+An explicit layout has no such guarantee, and the model should refuse a bad
+one rather than build it.
+
+### What else moved with the extra ten inches
+
+Six studs instead of five (16" o.c. still), and one of them lands close
+enough to a divider's own ledger notch to earn a new WARN — counterbore
+that lag head, same as any other clash the model already knows to look for.
+Total live load went up (eight tote slots now instead of six), and the wall
+margins absorbed it without changing character: withdrawal 10.6x, shear
+3.8x, both comfortably the same shape they were at 80". The bracket depth,
+predictably, did not move at all — it never depended on the width.
+
+### The report earns its keep a third time
+
+`_rack_findings` now compares the dedicated layout against what the
+auto-packer would have chosen at the same width, computed by constructing
+the same bench with `bay_layout=None` rather than asserted:
+
+```
+INFO [rack] bay_layout reserves 2 bay(s) for the 16 gal tote and 2 for the
+            17 gal regardless of what the packer would choose — packed
+            automatically, this width lands on the same split
+```
+
+At 90" the packer would have landed on the same answer anyway, which is
+itself worth knowing: the explicit layout is not fighting the arithmetic
+here, just refusing to leave it to chance. A first draft of this comparison
+asserted the packer *never* mixes these two totes at any width — checking
+it against the model rather than trusting the sentence found the 88" and
+90" counterexamples above, which is a smaller-scale version of the same
+mistake the "the mix is what makes N bays fit" finding made two addenda
+ago: writing the story before checking it against the numbers.
+
+## Addendum: three sixteens or two seventeens, and the rack got taller
+
+The user caught a real mismatch: with a single `n_tiers` shared by every
+bay, the 16- and 17-gallon bays held the same number of totes even though
+the 17-gallon is 3" taller — nothing about height told you which bay held
+which count. The fix: a bay's tier count should follow its own tote, not a
+bench-wide constant. `n_tiers: int` is gone, replaced by
+`tier_counts: dict[str, int]`, default `{"16gal": 3, "17gal": 2}` — three of
+the shorter tote per bay, two of the taller, the same kind of explicit
+decision `DEFAULT_BAY_LAYOUT` already made for which bay holds which tote.
+
+### One rack height, whichever tote asks for more
+
+Dividers are one continuous piece of stock from the top ledger to the
+bottom rail — a bay can't have its own private rack height, so `rack_h` has
+to be a single number shared by every bay regardless of tote:
+
+```python
+rack_h = max(tiers_for(b) * tight_pitch(b) for b in set(bay_bins))
+```
+
+Three 16-gallon tiers at their tight 11-1/2" pitch need 34-1/2"; two
+17-gallon tiers at 14-1/2" need 29". The 16-gallon bays drive `rack_h`, and
+the 17-gallon bays get the 5-1/2" difference back as head room instead of
+a cramped fit (`head_clearance` went from a flat constant to
+`tier_pitch_for(bin) - tight_pitch(bin)`, same "spread the surplus back"
+idiom `bay_slack` already used for width) — one of the two tote types was
+always going to end up looser, and it turned out to be the shorter one
+that needed fewer tiers, not by design, just arithmetic.
+
+### 34-1/2" of rack does not fit under a 36" top — not without standing the rails up
+
+The rails were on edge (`3-1/2"` of vertical overhead each) so they could
+carry a tote as a free cantilever without failing `span/240`. Three
+16-gallon tiers at that overhead need `40-1/2"` of rack, and hanging that
+under the existing 36" top puts the bottom tier's rail 1-11/16" *below* the
+slab — the model's own floor-overflow check caught it before I had to
+notice by eye:
+
+```
+ValueError: 3 tiers of the 16 gal tote at 11-1/2" need 34-1/2" of rack,
+which hangs the bottom tier tie 1-11/16" below the slab under a 36" top —
+raise top_height_in to at least 37.7"
+```
+
+(quoted here with rails already flat; the on-edge number was worse — 40-1/2"
+of rack needing a 46-47" top just to clear the floor.) Two ways out: raise
+the top to 46-47" and keep the cantilever, or make the rail need less
+vertical overhead so raising the top costs less. Put to the user with both
+computed, the choice was the second — **add a tie rail at every tier, keep
+the top near 40"**.
+
+### Flat rails, tied at the front
+
+A cantilevered rail has to stand on edge to pass `span/240` — laid flat, a
+2x4 is an order of magnitude softer in the direction that matters. Screwing
+a short cleat (`tier_tie`) across the underside of both rails at their front
+ends turns the free cantilever into a simply-supported span, which is stiff
+enough flat: `rail_t` dropped from `divider_w` (3-1/2", on edge) to
+`divider_t` (1-1/2", flat), and `_stiffness_findings` swapped the hand-rolled
+cantilever-beam formula for `woodshop.checks.check_shelf_deflection` against
+the same tied span. One check now stands for every rail in the rack, tied
+or not, tote or not — the old version needed one per tier because each
+tier's cantilever was checked independently.
+
+A flat rail's bearing face is its full 3-1/2" width rather than a 1-1/2"
+edge, so it also reaches further out from the bay centre for the same
+tote-sized channel — `rail_bearing_margin_in` moved from 0.5" to 1.0" so a
+flat rail's outer edge still clears the divider; `__post_init__` checks
+that directly (`rail runs through it` if it doesn't) rather than assuming a
+constant margin is always enough.
+
+Net result: `top_height_in` moved from 36" to 40", `rack_h` from a uniform
+2-tier 29" to a mixed 3-and-2-tier 34-1/2", and the lowest point of the
+whole hung assembly — now the bottom tier's tie, not its rail — sits
+2-5/16" off the slab, still clear of the 3" clearance check. A `tier_tie`
+part joins `rail` and `divider` as the third kind of frame stock; the kit
+is otherwise unchanged.
+
+## Addendum: the bench had no bracket, and the render was looking at the wall
+
+A review of the tier-tie session found five problems, two by me and three by
+the user from the gallery render. All five were real; one was not what it
+looked like.
+
+### What was wrong
+
+1. **The tier tie tied nothing.** The last addendum says a cleat across the
+   front of each rail pair "turns the free cantilever into a
+   simply-supported span". It doesn't. The tie connected one rail's tip to its
+   twin's and to nothing fixed. Under the symmetric tote load the check
+   itself assumed, both tips deflect the same amount, the tie carries zero
+   force, and each rail is still a cantilever. `_udl_deflection_mm` is the
+   simply-supported `5wL⁴/384EI`. The honest cantilever `wL⁴/8EI` is 9.6x
+   that: 0.123" against a 0.130" span/240 limit, a 1.05x margin reported as
+   ten.
+2. **The tie also blocked the totes it was holding up.** A 3/4" 1x4 hung into
+   a 1/2" head clearance, so in both 16-gallon bays the tote under every tie
+   hit it 1/4" deep at the front. Four of the ten totes could not go in. This
+   is the user's "kickboard would prevent sliding the bottom bins in", arrived
+   at from a different part.
+3. **The render was taken from inside the wall.** The repo's convention (and
+   `render/model3d.py`'s Front camera at azimuth −90°) puts the front at −Y.
+   This model put the wall at y=0 and the room at +Y, so the gallery's Front
+   and Isometric views both showed the back. The lower ledger read as a
+   kickboard and the upper one as an apron, with "nothing" at the back. That
+   is what the user saw, and it is why this is a finding in its own right: a
+   render that is wrong about which side is the front will mislead every
+   reviewer who looks at it.
+4. **Nothing spanned from the wall to the front but the top.** The
+   "dividers" were 1-1/2 x 3-1/2 posts standing against the studs. The only
+   parts reaching the front edge were the rails and the top itself, a 1-1/2"
+   plywood cantilever 31" long, with the front rail hanging from it. The
+   user's point that the top should have enough substructure to be replaced
+   understates it: remove that top and the front of the bench falls off.
+5. **Nothing actually hung the rack on the wall.** The docstrings said the
+   dividers "bear on the top ledger's top face", but the notch opened
+   through the divider's top, so they bore on nothing, and neither ledger had
+   a fastener. The load reached the wall through screws driven down through
+   the top into divider end grain. The user's fifth point, a cleat on the
+   back to attach to the wall, is the fix.
+
+A sixth, smaller one: the `_rack_findings` line "uniform tiers are what let
+any tote go in any slot" survived from the single-`n_tiers` model. With a
+10" pitch in one bay type and 15" in the other, neither tote fits the
+other's slot. And the last addendum's "2-5/16" off the slab, still clear of
+the 3" clearance check" got the comparison backwards: that was a WARN.
+
+### Put to the user
+
+Two choices, both put with numbers. For the wall: a flat 2x6 cleat, lagged
+(the user's choice), over a French cleat. For the totes: **hang them by the
+rim** (the user's choice), over keeping flat rails under the base.
+
+The lip figures are not on either listing. Two independent search summaries
+of Family Handyman's tote-rack article agree on a 1-1/4" flange about 1-5/8"
+deep, with the lip bearing about 3/8" a side on its rails. The article itself
+was blocked by this session's network proxy. `Bin` now carries
+`lip_in`/`lip_drop_in` with `lip_measured=False`, and the report tells the
+reader to measure before screwing a runner on.
+
+### What it is now
+
+Every bay boundary is a **side frame** in one plane: back stile, front
+stile, an arm on edge under the top half-lapped to both, and in the hung
+build a **brace** corner to corner between the stiles. The brace sits in the
+frame's plane, so it costs no tote space, and it turns the frame from a
+parallelogram into a triangle. Two flat **2x6 cleats** are lagged to the
+studs. Each back stile's top notch is now closed above, so the stile hooks
+over the top cleat, the arm bears on the cleat's top edge, and four #10
+screws per stile per cleat carry the pull in withdrawal from the cleat's
+face. Totes hang by their lips from **1x4 runners** screwed flat to the frame
+faces and lapped onto both stiles: genuinely supported at both ends,
+checked over the 25-5/8" clear span between the stiles. The top is screwed,
+never glued, to the arms and a 1x4 **front apron**. The model is flipped to
+−Y for the room, and the gallery now shows the front.
+
+Rim-hanging paid for itself in height. A runner sits beside the body under
+the lip, so the tier pitch is just tote plus head clearance: 10" for the
+16-gallon, and 30" of rack for three tiers instead of 34-1/2". Under the same
+40" top, the lowest tote now clears the slab by 4-13/16" instead of 2-5/16".
+That leaves room to bring the top back toward 38" if 40" turns out tall.
+
+Bays are now sized exactly (rim plus 3/8" a side). Slack spread into a bay
+would have come straight off the lip's 3/8" of bearing, so whatever width is
+left over goes to the top's end overhangs instead, with a WARN past 6".
+
+The numbers from the report:
+
+| check | demand | capacity | margin |
+|---|---|---|---|
+| lag withdrawal, per lag | 71 lb | 583 lb | 8.2x |
+| lag shear, per lag | 79 lb | 270 lb | 3.4x |
+| back stiles into top cleat, 20 screws | 848 lb | 2503 lb | 3.0x |
+| stile feet bearing on bottom cleat | 21 psi | 425 psi | 20.7x |
+| busiest frame's brace, unbraced Euler | 278 lb | 7701 lb | 27.7x |
+| runner sag, whole tote on one side | 0.1 mm | span/240 = 2.7 mm | — |
+
+### What the tests do now that they did not
+
+`test_every_tote_slides_in_from_the_front_without_touching_anything` sweeps
+each tote's actual profile (rim-width slab over a lip-narrower body) from
+its seat out past the front of the top, against every part, in both builds.
+It is the test that would have caught the tier tie on the day it was
+written. `test_no_two_parts_occupy_the_same_wood` checks every pair of parts
+for overlap. `test_the_back_stile_hangs_on_the_top_cleat` probes for wood
+above the cleat. `test_the_wall_is_at_y_zero_and_the_room_is_minus_y` pins
+the orientation. The lesson from the last two addenda is the same both
+times: a finding that only checks its own message text will pass whatever
+the physics does, so every structural claim here has a test against the
+geometry instead.
+
+## Addendum: one sheet of top, not two
+
+Costed out, the two glued 3/4" birch layers were $130–170 of a roughly
+$400–470 bench, a third of everything. Once the frames had arms every 21" or
+less and an apron under the front edge, the second layer was no longer doing
+structural work. `top_layers` now defaults to 1. That layer is still 3/4"
+birch, which stock.yaml lists as on hand, under the same screwed-down 1/4"
+Baltic birch sacrificial sheet.
+
+| | two layers | one layer |
+|---|---|---|
+| top sag, 100 kg leaning on one 21-3/8" bay | 0.1 mm | 0.6 mm (limit 1.5 mm) |
+| top mass | 59 kg | 34 kg |
+| pull on the top cleat | 848 lb | 808 lb |
+| stile-to-cleat screws | 3.0x | 3.1x |
+| gap under the rack | 4-13/16" | 5-9/16" |
+
+Saves one sheet, about $65–85. Cheaper sanded pine or CDX plywood would save
+more, but it is not in stock.yaml or the stiffness and density tables, so it
+was left for when there is a real price to put next to it.
+
+## Addendum: a bought bench and a corner tower, not a built bench
+
+The user priced a bought steel-frame bench against building this one and
+went that way: roughly the same money, a fraction of the work. The
+16-gallon totes stack under it three high. What a bought bench can't do is
+hold the taller 17-gallon totes anywhere they can be reached, so those get
+their own column: `projects/corner_tote_tower.py`, four high, in the corner
+where both walls are exposed studs at 16" on centre from the corner.
+`basement_bench.py` stays as it is, as the worked version of the built
+alternative.
+
+### What the corner buys
+
+The tower reuses the bench's rim-hanging: the same `Bin` data, the same 1x4
+runner reaching 3/4" past its face for 3/8" of lip bearing, and the same
+tote-profile sweep. The corner replaces most of a freestanding column:
+
+* **Wall side: no frame at all.** The runners screw straight to the
+  side-wall studs. With a corner stud and one at 16", a 27-3/8" runner lands
+  on two studs and overhangs the front one by 10-5/8". The worst case is a
+  tote pulled out until half its weight hangs at the tip, P = 9 kg, on an
+  overhanging beam: `P a² (L + a) / 3EI` comes to 0.15 mm against an
+  overhang/180 limit of 1.5 mm. The front stud's screws carry 34 lb and the
+  back stud's 14 lb, upward. The user didn't want plywood over the wall, and
+  the numbers don't need it.
+* **Open side: one leg.** The back stile lands 18-3/4" from the side-wall
+  face, between back-wall studs 16 and 32. A cleat across those stud faces
+  would sit right where the back of a tote ends up, so the stile hangs on
+  two 14-1/2" blocks fitted *between* the studs, flush with their faces, and
+  stops short of the floor. Only the front leg reaches the slab, on a
+  3-1/2" square offcut of ground-contact PT (`syp_pt`). The pad sits flush
+  with the leg's outside face, and its extra width runs under the bay, below
+  the bottom tote's 2" of floor clearance.
+* **No back, no plywood.** The two walls stop it racking and tipping. Four
+  1x6 slats on a 1x4 ledger and the top rail make a shelf and tie the leg's
+  head back to the side wall.
+
+20-1/4" wide, 27-3/8" deep, 58-1/4" tall. Two 2x4s, three 1x4s and one 1x6,
+all 8', plus the PT offcut.
+
+### A bug worth writing down
+
+The envelope check first built `Compound(children=room)` over the
+assembly's leaves to get one bounding box. build123d's children are anytree
+nodes, so that *re-parented* the leaves out of the assembly. Every check
+after it saw a two-part tower. `render/model3d.py` already warns about the
+same thing in `project_to_viewport`. The fix takes the min and max over the
+leaves' own bounding boxes. Never wrap a live assembly's leaves in a new
+`Compound`.
+
+### Drawing the wall without cutting it
+
+The renderer and the cut list both take every leaf that carries
+`material` + `stock_length_mm`, so existing studs can't be context-only
+geometry. `build(show_wall=True)` adds them, as plain boxes tagged
+`existing wall` and drawn grey. The CLI renders that version and extracts
+the cut list from `build()`. The gallery uses `build()`, without the wall.
